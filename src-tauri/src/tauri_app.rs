@@ -713,6 +713,7 @@ fn process_sync_file(state: State<'_, AppState>, path: String) -> Result<serde_j
                 tracing::info!(file = %file_name, "sync file skipped: incompatible FIT file moved to incompatible");
                 return Ok(serde_json::json!({ "status": "skipped", "file": file_name }));
             }
+            tracing::warn!(file = %file_name, error = %e, "sync file failed to parse");
             return Err(e.to_string());
         }
     };
@@ -727,7 +728,10 @@ fn process_sync_file(state: State<'_, AppState>, path: String) -> Result<serde_j
         return Ok(serde_json::json!({ "status": "duplicate", "file": file_name }));
     }
 
-    state.db.insert_activity(parsed).map_err(|e| e.to_string())?;
+    state.db.insert_activity(parsed).map_err(|e| {
+        tracing::warn!(file = %file_name, error = %e, "sync file failed to insert");
+        e.to_string()
+    })?;
     tracing::info!(file = %file_name, "sync file imported");
 
     Ok(serde_json::json!({ "status": "imported", "file": file_name }))

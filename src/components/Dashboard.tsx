@@ -12,7 +12,6 @@ import { OverviewWeeklyTrend } from "./OverviewWeeklyTrend";
 import { OverviewActivityTable } from "./OverviewActivityTable";
 import { DatePickerPopover } from "./DatePickerPopover";
 import { DateRange } from "react-day-picker";
-import { DonationBanner } from "./DonationBanner";
 import { SettingsPanel } from "./SettingsPanel";
 import { api } from "../lib/api";
 import { isTauri } from "@tauri-apps/api/core";
@@ -1515,12 +1514,6 @@ export function Dashboard({ onLogout }: Props) {
 
         {/* ── Main Content ───────────────────────────────────── */}
         <main className="main-content">
-          <DonationBanner
-            supporterBadge={supporterBadge}
-            dismissed={bannerDismissed}
-            onDismiss={() => setBannerDismissed(true)}
-          />
-
           {tab === "overview" ? (
             activities.length === 0 ? (
               <div className="empty-state">

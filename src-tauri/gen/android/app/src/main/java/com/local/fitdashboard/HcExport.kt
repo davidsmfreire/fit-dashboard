@@ -19,10 +19,13 @@ import java.io.File
 import java.time.Instant
 import java.util.TreeMap
 import kotlin.reflect.KClass
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Writes Health Connect sessions as hc-<id>.tcx into fit-files for the Rust sync; ids ledgered in hc-exported.txt. */
 object HcExport {
   private const val TAG = "HcExport"
+  private val lock = Mutex() // onResume can fire again while an export is still running
 
   val PERMISSIONS = setOf(
     HealthPermission.getReadPermission(ExerciseSessionRecord::class),
@@ -50,7 +53,9 @@ object HcExport {
     HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
   /** Returns the number of sessions written. */
-  suspend fun export(context: Context): Int {
+  suspend fun export(context: Context): Int = lock.withLock { exportLocked(context) }
+
+  private suspend fun exportLocked(context: Context): Int {
     val client = HealthConnectClient.getOrCreate(context)
     val granted = client.permissionController.getGrantedPermissions()
     if (!granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) return 0
