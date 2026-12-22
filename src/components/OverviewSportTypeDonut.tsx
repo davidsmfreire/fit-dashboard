@@ -1,3 +1,4 @@
+import { escapeHtml } from "../lib/html";
 import { useMemo } from "react";
 import ReactECharts from "echarts-for-react";
 import type { Activity } from "../types";
@@ -40,7 +41,7 @@ export function OverviewSportTypeDonut({ activities, theme }: Props) {
       backgroundColor: tooltipBg,
       borderColor: tooltipBorder,
       textStyle: { color: tooltipText, fontSize: 12 },
-      formatter: (p: any) => `${p.marker} ${p.name}: <strong>${p.value}</strong> (${p.percent}%)`,
+      formatter: (p: any) => `${p.marker} ${escapeHtml(p.name)}: <strong>${p.value}</strong> (${p.percent}%)`,
     },
     legend: {
       bottom: 0,

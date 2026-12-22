@@ -1,3 +1,4 @@
+import { escapeHtml } from "../lib/html";
 import ReactECharts from "echarts-for-react";
 import type { Activity, RecordPoint } from "../types";
 import { useEffect, useState } from "react";
@@ -131,7 +132,7 @@ export function CompareCharts({ compareIds, activities, theme, distanceUnit }: P
         let html = `<div><strong>${relTime}</strong></div>`;
         for (const s of params) {
           if (s.value[1] !== null) {
-            html += `<div>${s.marker} ${s.seriesName}: <strong>${s.value[1]}</strong></div>`;
+            html += `<div>${s.marker} ${escapeHtml(s.seriesName)}: <strong>${s.value[1]}</strong></div>`;
           }
         }
         return html;

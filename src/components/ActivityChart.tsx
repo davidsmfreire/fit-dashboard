@@ -1,3 +1,4 @@
+import { escapeHtml } from "../lib/html";
 import ReactECharts from "echarts-for-react";
 import type { RecordPoint } from "../types";
 import { enableChartWheelPageScroll } from "../lib/chartScroll";
@@ -104,7 +105,7 @@ export function ActivityChart({
         let html = formatTooltipHeader(relTime);
         for (const s of params) {
           if (s.value[1] !== null && s.value[1] !== undefined) {
-            html += `<div>${s.marker} ${s.seriesName}: <strong>${s.value[1]}</strong></div>`;
+            html += `<div>${s.marker} ${escapeHtml(s.seriesName)}: <strong>${s.value[1]}</strong></div>`;
           }
         }
         const distanceKm = p?.value?.[3] as number | null | undefined;
@@ -198,7 +199,7 @@ export function ActivityChart({
             const pace = Number(s.value[1]);
             const min = Math.floor(pace);
             const sec = Math.floor((pace - min) * 60);
-            html += `<div>${s.marker} ${s.seriesName}: <strong>${min}:${String(sec).padStart(2, "0")} ${paceLabel(distanceUnit)}</strong></div>`;
+            html += `<div>${s.marker} ${escapeHtml(s.seriesName)}: <strong>${min}:${String(sec).padStart(2, "0")} ${paceLabel(distanceUnit)}</strong></div>`;
           }
         }
         return html;

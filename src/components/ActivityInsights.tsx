@@ -1,3 +1,4 @@
+import { escapeHtml } from "../lib/html";
 import ReactECharts from "echarts-for-react";
 import type { RecordPoint } from "../types";
 import { enableChartWheelPageScroll } from "../lib/chartScroll";
@@ -158,7 +159,7 @@ export function ActivityInsights({
         let html = formatTooltipHeader(rel);
         for (const row of params) {
           if (row.value?.[1] !== null && row.value?.[1] !== undefined) {
-            html += `<div>${row.marker} ${row.seriesName}: <strong>${Number(row.value[1]).toFixed(2)}</strong></div>`;
+            html += `<div>${row.marker} ${escapeHtml(row.seriesName)}: <strong>${Number(row.value[1]).toFixed(2)}</strong></div>`;
           }
         }
         return html;
@@ -260,7 +261,7 @@ export function ActivityInsights({
     tooltip: {
       trigger: "item",
       ...tooltipStyle,
-      formatter: (p: any) => `${p.marker} ${p.name}: <strong>${Number(p.value).toFixed(2)} min</strong>`
+      formatter: (p: any) => `${p.marker} ${escapeHtml(p.name)}: <strong>${Number(p.value).toFixed(2)} min</strong>`
     },
     legend: { bottom: 0, textStyle: { color: axisColor, fontSize: 12 } },
     series: [
@@ -294,7 +295,7 @@ export function ActivityInsights({
         for (const row of params) {
           if (row.value?.[1] !== null && row.value?.[1] !== undefined) {
             const unit = row.seriesName === "Cadence" ? " rpm" : " W";
-            html += `<div>${row.marker} ${row.seriesName}: <strong>${Number(row.value[1]).toFixed(2)}${unit}</strong></div>`;
+            html += `<div>${row.marker} ${escapeHtml(row.seriesName)}: <strong>${Number(row.value[1]).toFixed(2)}${unit}</strong></div>`;
           }
         }
         return html;
@@ -541,7 +542,7 @@ export function ActivityInsights({
         const startMs = minuteIdx * 60000;
         const endMs = (minuteIdx + 1) * 60000;
         const valueText = value === null ? "--" : `${value.toFixed(2)} ${unit}`;
-        return `<div><strong>${label}</strong></div>${formatTooltipHeader(startMs)}<div>${formatRelTime(startMs)} - ${formatRelTime(endMs)}: <strong>${valueText}</strong></div>`;
+        return `<div><strong>${escapeHtml(label)}</strong></div>${formatTooltipHeader(startMs)}<div>${formatRelTime(startMs)} - ${formatRelTime(endMs)}: <strong>${valueText}</strong></div>`;
       },
     },
     grid: rowTop.map((top) => ({ left: 58, right: 14, top, height: rowHeight })),
