@@ -260,7 +260,7 @@ async fn import_fit(
 
         if state
             .db
-            .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+            .is_duplicate_activity(&parsed)
             .map_err(|_| {
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -522,7 +522,7 @@ async fn sync_fit_files(
 
         match state
             .db
-            .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+            .is_duplicate_activity(&parsed)
         {
             Ok(true) => {
                 summary.duplicates += 1;
@@ -685,7 +685,7 @@ async fn process_sync_file(
 
     match state
         .db
-        .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+        .is_duplicate_activity(&parsed)
     {
         Ok(true) => {
             tracing::info!(file = %file_name, start_ts = %parsed.start_ts_utc, end_ts = %parsed.end_ts_utc, "sync file skipped: duplicate start/end timestamps");

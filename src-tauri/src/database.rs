@@ -388,6 +388,22 @@ impl Database {
         Ok(count > 0)
     }
 
+    /// Exact start/end match; hc-*.tcx also match on overlap, as they mirror Garmin FITs with shifted bounds.
+    pub fn is_duplicate_activity(&self, p: &ParsedActivity) -> Result<bool> {
+        if self.activity_exists_with_exact_times(&p.start_ts_utc, &p.end_ts_utc)? {
+            return Ok(true);
+        }
+        if !p.file_name.starts_with("hc-") {
+            return Ok(false);
+        }
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT COUNT(*) FROM activities WHERE start_ts_utc < CAST(?2 AS TIMESTAMP) AND end_ts_utc > CAST(?1 AS TIMESTAMP)",
+        )?;
+        let count: i64 = stmt.query_row(params![p.start_ts_utc, p.end_ts_utc], |r| r.get(0))?;
+        Ok(count > 0)
+    }
+
     pub fn insert_activity(&self, p: ParsedActivity) -> Result<i64> {
         let activity_id: i64;
         {

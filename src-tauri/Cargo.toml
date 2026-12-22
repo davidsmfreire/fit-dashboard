@@ -3,6 +3,10 @@ name = "fit-dashboard-core"
 version = "0.1.0"
 edition = "2021"
 
+[lib]
+name = "fit_dashboard_core_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [dependencies]
 anyhow = "1.0"
 argon2 = "0.5"

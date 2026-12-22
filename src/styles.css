@@ -3350,6 +3350,7 @@ button:focus-visible {
 }
 
 @media (max-width: 640px) {
+  :root { --content-panel-min-width: 0px; }
   .app-header { padding: 0.45rem 0.65rem; gap: 0.5rem; }
   .brand-text span { display: none; }
   .main-content { padding: 0.65rem; }

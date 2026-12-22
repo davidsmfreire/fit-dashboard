@@ -52,7 +52,10 @@ pub fn run(state: AppState) -> anyhow::Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(state)
-        .setup(|app| {
+        .setup(|_app| {
+            #[cfg(desktop)]
+            let app = _app;
+            #[cfg(desktop)]
             // Some Linux desktops ignore SVG bundle metadata for live window icons,
             // so set an explicit PNG icon on startup.
             match tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")) {
@@ -250,7 +253,7 @@ fn import_activity_inner(
 
     if state
         .db
-        .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+        .is_duplicate_activity(&parsed)
         .map_err(|e| e.to_string())?
     {
         tracing::info!(file_name = %file_name, start_ts = %parsed.start_ts_utc, end_ts = %parsed.end_ts_utc, "import skipped: duplicate start/end timestamps");
@@ -509,9 +512,10 @@ fn sync_fit_files(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<S
 
         match state
             .db
-            .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+            .is_duplicate_activity(&parsed)
         {
             Ok(true) => {
+                remove_hc_duplicate(&path);
                 summary.duplicates += 1;
                 emit_sync_progress(
                     &app,
@@ -613,6 +617,14 @@ fn sync_fit_files(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<S
     Ok(summary)
 }
 
+/// Deletes a duplicate hc-*.tcx so later syncs skip it; Android's id ledger prevents re-export.
+fn remove_hc_duplicate(path: &Path) {
+    let is_hc = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("hc-"));
+    if is_hc {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 #[tauri::command]
 fn list_sync_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
@@ -707,10 +719,11 @@ fn process_sync_file(state: State<'_, AppState>, path: String) -> Result<serde_j
 
     if state
         .db
-        .activity_exists_with_exact_times(&parsed.start_ts_utc, &parsed.end_ts_utc)
+        .is_duplicate_activity(&parsed)
         .map_err(|e| e.to_string())?
     {
         tracing::info!(file = %file_name, start_ts = %parsed.start_ts_utc, end_ts = %parsed.end_ts_utc, "sync file skipped: duplicate start/end timestamps");
+        remove_hc_duplicate(path_ref);
         return Ok(serde_json::json!({ "status": "duplicate", "file": file_name }));
     }
 
