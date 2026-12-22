@@ -125,7 +125,7 @@ pub fn run(state: AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn status(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
     tracing::debug!("status command invoked");
     Ok(serde_json::json!({
@@ -133,7 +133,7 @@ fn status(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn onboard(state: State<'_, AppState>, username: String, password: String) -> Result<TokenResponse, String> {
     tracing::info!(username = %username, "onboard command invoked");
     if state.db.has_user().map_err(|e| e.to_string())? {
@@ -152,7 +152,7 @@ fn onboard(state: State<'_, AppState>, username: String, password: String) -> Re
     Ok(TokenResponse { token })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn unlock(state: State<'_, AppState>, password: String) -> Result<TokenResponse, String> {
     tracing::info!("unlock command invoked");
     let hash = state
@@ -172,7 +172,7 @@ fn unlock(state: State<'_, AppState>, password: String) -> Result<TokenResponse,
     Ok(TokenResponse { token })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn logout(state: State<'_, AppState>) -> Result<(), String> {
     tracing::info!("logout command invoked");
     state
@@ -183,7 +183,7 @@ fn logout(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn import_fit_bytes(
     state: State<'_, AppState>,
     file_name: String,
@@ -193,7 +193,7 @@ fn import_fit_bytes(
     import_activity_inner(&state, &file_name, &bytes)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn import_activity_path(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     tracing::info!(path = %path, "import_activity_path command invoked");
     let bytes = std::fs::read(&path).map_err(|e| format!("failed reading file: {e}"))?;
@@ -274,7 +274,7 @@ fn import_activity_inner(
     Ok(serde_json::json!({ "status": "ok", "activity_id": activity_id }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn sync_fit_files(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<SyncSummary, String> {
     tracing::info!(fit_dir = %state.storage.fit_files_dir, "sync_fit_files command invoked");
     let mut summary = SyncSummary {
@@ -625,7 +625,7 @@ fn remove_hc_duplicate(path: &Path) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_sync_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     let read_dir = std::fs::read_dir(&state.storage.fit_files_dir).map_err(|e| e.to_string())?;
@@ -658,7 +658,7 @@ fn list_sync_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn process_sync_file(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let path_ref = Path::new(&path);
     if !is_supported_activity_file(path_ref) {
@@ -737,12 +737,12 @@ fn process_sync_file(state: State<'_, AppState>, path: String) -> Result<serde_j
     Ok(serde_json::json!({ "status": "imported", "file": file_name }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn garmin_status(state: State<'_, AppState>) -> Result<GarminStatus, String> {
     state.garmin.status(Path::new(&state.storage.data_dir)).map_err(|err| format!("{err:#}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_garmin_key(state: State<'_, AppState>, api_key: Option<String>) -> Result<(), String> {
     state.garmin
         .set_key(Path::new(&state.storage.data_dir), api_key.as_deref())
@@ -754,12 +754,12 @@ async fn start_garmin_sync(state: State<'_, AppState>) -> Result<GarminSyncProgr
     GarminSync::start(state.inner().clone()).map_err(|err| format!("{err:#}"))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_storage_info(state: State<'_, AppState>) -> Result<StorageInfo, String> {
     Ok(state.storage.as_ref().clone())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn clear_blacklisted_hashes(state: State<'_, AppState>) -> Result<usize, String> {
     let removed = state
         .db
@@ -769,7 +769,7 @@ fn clear_blacklisted_hashes(state: State<'_, AppState>) -> Result<usize, String>
     Ok(removed)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_blacklisted_hash_count(state: State<'_, AppState>) -> Result<usize, String> {
     state
         .db
@@ -777,14 +777,14 @@ fn get_blacklisted_hash_count(state: State<'_, AppState>) -> Result<usize, Strin
         .map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_activities(state: State<'_, AppState>) -> Result<Vec<Activity>, String> {
     let activities = state.db.list_activities().map_err(|e| e.to_string())?;
     tracing::debug!(count = activities.len(), "list_activities completed");
     Ok(activities)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_overview(state: State<'_, AppState>) -> Result<OverviewStats, String> {
     let overview = state.db.overview().map_err(|e| e.to_string())?;
     tracing::debug!(
@@ -796,7 +796,7 @@ fn get_overview(state: State<'_, AppState>) -> Result<OverviewStats, String> {
     Ok(overview)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_records(
     state: State<'_, AppState>,
     activity_id: i64,
@@ -816,7 +816,7 @@ fn get_records(
     Ok(records)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_activity(state: State<'_, AppState>, activity_id: i64, name: String) -> Result<(), String> {
     tracing::info!(activity_id, "rename_activity command invoked");
     let trimmed = name.trim();
@@ -836,7 +836,7 @@ fn rename_activity(state: State<'_, AppState>, activity_id: i64, name: String) -
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_activity(state: State<'_, AppState>, activity_id: i64) -> Result<(), String> {
     tracing::info!(activity_id, "delete_activity command invoked");
     let file_hash = state
@@ -862,7 +862,7 @@ fn delete_activity(state: State<'_, AppState>, activity_id: i64) -> Result<(), S
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn verify_supporter_code(state: State<'_, AppState>, code: String) -> Result<bool, String> {
     use sha2::{Digest, Sha256};
 
@@ -889,7 +889,7 @@ fn verify_supporter_code(state: State<'_, AppState>, code: String) -> Result<boo
     Ok(true)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_supporter_status(state: State<'_, AppState>) -> Result<bool, String> {
     let active = state
         .db
@@ -900,7 +900,7 @@ fn get_supporter_status(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(active)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_supporter_status(state: State<'_, AppState>, active: bool) -> Result<bool, String> {
     state
         .db
@@ -909,7 +909,7 @@ fn set_supporter_status(state: State<'_, AppState>, active: bool) -> Result<bool
     Ok(active)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_donation_dismissed(state: State<'_, AppState>) -> Result<bool, String> {
     let dismissed = state
         .db
@@ -920,7 +920,7 @@ fn get_donation_dismissed(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(dismissed)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_donation_dismissed(state: State<'_, AppState>, dismissed: bool) -> Result<bool, String> {
     state
         .db
