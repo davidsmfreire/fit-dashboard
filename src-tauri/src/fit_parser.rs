@@ -113,15 +113,6 @@ fn value_timestamp_ms(v: &Value) -> Option<i64> {
     }
 }
 
-fn strip_known_extension(file_name: &str) -> String {
-    let lower = file_name.to_lowercase();
-    if lower.ends_with(".fit") || lower.ends_with(".tcx") || lower.ends_with(".gpx") {
-        let cut = file_name.rfind('.').unwrap_or(file_name.len());
-        return file_name[..cut].to_string();
-    }
-    file_name.to_string()
-}
-
 fn file_hash_hex(bytes: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -159,8 +150,7 @@ fn title_case_sport(sport: &str) -> String {
     first.to_uppercase().collect::<String>() + chars.as_str()
 }
 
-fn build_activity_name(file_name: &str, sport: &str, points: &[RecordPoint]) -> String {
-    let fallback = strip_known_extension(file_name);
+fn build_activity_name(_file_name: &str, sport: &str, points: &[RecordPoint]) -> String {
     let sport_label = title_case_sport(sport);
 
     if let Some(pos) = points.iter().find(|p| p.latitude.is_some() && p.longitude.is_some()) {
@@ -181,7 +171,7 @@ fn build_activity_name(file_name: &str, sport: &str, points: &[RecordPoint]) -> 
         }
     }
 
-    fallback
+    sport_label
 }
 
 fn haversine_m(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
@@ -809,7 +799,10 @@ fn parse_tcx_bytes(file_name: &str, bytes: &[u8]) -> Result<ParsedActivity> {
     })
     .to_string();
 
-    let activity_name = build_activity_name(file_name, &sport, &points);
+    let activity_name = child_text(activity_node, "Notes")
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| build_activity_name(file_name, &sport, &points));
 
     Ok(ParsedActivity {
         file_name: file_name.to_string(),

@@ -186,6 +186,12 @@ impl Database {
             "CREATE INDEX IF NOT EXISTS idx_activities_start_time ON activities(start_ts_utc)",
             [],
         );
+        // Older imports without GPS were named after their file; name them by sport instead.
+        let _ = conn.execute(
+            "UPDATE activities SET activity_name = CASE WHEN sport = '' THEN 'Activity' ELSE upper(sport[1]) || sport[2:] END \
+             WHERE activity_name LIKE 'hc-%' OR regexp_matches(activity_name, '^[0-9]+_ACTIVITY$')",
+            [],
+        );
         Ok(())
     }
 

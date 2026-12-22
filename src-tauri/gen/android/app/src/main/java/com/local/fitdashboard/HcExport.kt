@@ -137,7 +137,9 @@ object HcExport {
       }
       sb.append("</Trackpoint>\n")
     }
-    sb.append("</Track></Lap>\n<Creator><Name>${xml(creator)}</Name></Creator>\n")
+    sb.append("</Track></Lap>\n")
+    s.title?.takeIf { it.isNotBlank() }?.let { sb.append("<Notes>${xml(it)}</Notes>\n") }
+    sb.append("<Creator><Name>${xml(creator)}</Name></Creator>\n")
     sb.append("</Activity></Activities>\n</TrainingCenterDatabase>\n")
     return sb.toString()
   }
