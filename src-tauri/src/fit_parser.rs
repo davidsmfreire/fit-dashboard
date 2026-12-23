@@ -139,6 +139,13 @@ fn child_node<'a>(node: roxmltree::Node<'a, 'a>, name: &str) -> Option<roxmltree
         .find(|n| n.is_element() && n.tag_name().name() == name)
 }
 
+/// Recorder placeholders like "activity_195" say less than the location-based name.
+fn is_generic_title(title: &str) -> bool {
+    title
+        .strip_prefix("activity_")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
 fn title_case_sport(sport: &str) -> String {
     if sport.is_empty() {
         return "Activity".to_string();
@@ -801,7 +808,7 @@ fn parse_tcx_bytes(file_name: &str, bytes: &[u8]) -> Result<ParsedActivity> {
 
     let activity_name = child_text(activity_node, "Notes")
         .map(|n| n.trim().to_string())
-        .filter(|n| !n.is_empty())
+        .filter(|n| !n.is_empty() && !is_generic_title(n))
         .unwrap_or_else(|| build_activity_name(file_name, &sport, &points));
 
     Ok(ParsedActivity {
