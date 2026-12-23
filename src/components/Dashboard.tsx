@@ -16,6 +16,7 @@ import { SettingsPanel } from "./SettingsPanel";
 import { api } from "../lib/api";
 import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import { exportSingleActivity, exportBulkActivities, type ExportFormat, type BulkExportProgress } from "../lib/exportUtils";
 import { useSettingsStore } from "../stores/settingsStore";
 import type { Activity, RecordPoint } from "../types";
@@ -786,6 +787,27 @@ export function Dashboard({ onLogout }: Props) {
     if (isSyncing) return;
     setIsSyncing(true);
     try {
+      if (isTauriRuntime()) {
+        // The Rust command runs the whole loop, so a paused webview (screen off) doesn't stall the sync.
+        const unlisten = await listen<{ current_file: string | null; processed: number; total: number }>("sync_progress", (e) => {
+          const p = e.payload;
+          const name = p.current_file ? shortenFileName(p.current_file) : "";
+          pushImportProgress(
+            { completed: p.processed, total: p.total, current: name, currentIndex: p.processed, status: "processing" },
+            `Sync: ${p.processed}/${p.total} - ${name}`
+          );
+        });
+        try {
+          const s = await api.syncFitFiles();
+          await refresh();
+          setImportMessage(
+            `Sync complete: scanned ${s.scanned}, imported ${s.imported}, duplicates ${s.duplicates}, blacklisted ${s.blacklisted}, skipped ${s.skipped}, failed ${s.failed}.`
+          );
+        } finally {
+          unlisten();
+        }
+        return;
+      }
       const paths = await api.listSyncFiles();
       const total = paths.length;
       if (total === 0) {
