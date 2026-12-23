@@ -11,6 +11,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord.Companion as
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.SpeedRecord
 import androidx.health.connect.client.records.StepsCadenceRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -83,19 +84,26 @@ object HcExport {
     return written
   }
 
-  private suspend fun <T : Record> readAll(client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter): List<T> {
+  private suspend fun <T : Record> readAll(
+    client: HealthConnectClient, type: KClass<T>, range: TimeRangeFilter, origins: Set<DataOrigin> = emptySet(),
+  ): List<T> {
     val all = mutableListOf<T>()
     var token: String? = null
     do {
-      val resp = client.readRecords(ReadRecordsRequest(type, range, pageToken = token))
+      val resp = client.readRecords(ReadRecordsRequest(type, range, dataOriginFilter = origins, pageToken = token))
       all += resp.records
       token = resp.pageToken
     } while (token != null)
     return all
   }
 
-  private suspend fun buildTcx(client: HealthConnectClient, s: ExerciseSessionRecord): String {
+  // Several apps often write the same metric for one workout; summing them doubles distance.
+  private suspend fun <T : Record> readSession(client: HealthConnectClient, type: KClass<T>, s: ExerciseSessionRecord): List<T> {
     val range = TimeRangeFilter.between(s.startTime, s.endTime)
+    return readAll(client, type, range, setOf(s.metadata.dataOrigin)).ifEmpty { readAll(client, type, range) }
+  }
+
+  private suspend fun buildTcx(client: HealthConnectClient, s: ExerciseSessionRecord): String {
     val pts = TreeMap<Instant, Point>()
     fun at(t: Instant) = pts.getOrPut(t) { Point() }
     at(s.startTime); at(s.endTime) // pin activity start/end to the session bounds
@@ -105,13 +113,16 @@ object HcExport {
     if (route is ExerciseRouteResult.Data) {
       for (l in route.exerciseRoute.route) at(l.time).apply { lat = l.latitude; lon = l.longitude; alt = l.altitude?.inMeters }
     }
-    for (r in readAll(client, HeartRateRecord::class, range)) for (x in r.samples) at(x.time).hr = x.beatsPerMinute
-    for (r in readAll(client, SpeedRecord::class, range)) for (x in r.samples) at(x.time).speed = x.speed.inMetersPerSecond
+    for (r in readSession(client, HeartRateRecord::class, s)) for (x in r.samples) at(x.time).hr = x.beatsPerMinute
+    for (r in readSession(client, SpeedRecord::class, s)) for (x in r.samples) at(x.time).speed = x.speed.inMetersPerSecond
     // FIT running cadence is strides/min (half of steps/min); match it so charts line up with Garmin files.
-    for (r in readAll(client, StepsCadenceRecord::class, range)) for (x in r.samples) at(x.time).cadence = Math.round(x.rate / 2)
-    for (r in readAll(client, PowerRecord::class, range)) for (x in r.samples) at(x.time).watts = x.power.inWatts
+    for (r in readSession(client, StepsCadenceRecord::class, s)) for (x in r.samples) at(x.time).cadence = Math.round(x.rate / 2)
+    for (r in readSession(client, PowerRecord::class, s)) for (x in r.samples) at(x.time).watts = x.power.inWatts
     var cum = 0.0
-    for (r in readAll(client, DistanceRecord::class, range).sortedBy { it.endTime }) {
+    var covered = Instant.MIN
+    for (r in readSession(client, DistanceRecord::class, s).sortedBy { it.startTime }) {
+      if (r.startTime < covered) continue // overlaps a record already counted
+      covered = r.endTime
       cum += r.distance.inMeters
       at(minOf(r.endTime, s.endTime)).dist = cum
     }
