@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 /** Writes Health Connect sessions as hc-<id>.tcx into fit-files for the Rust sync; ids ledgered in hc-exported.txt. */
 object HcExport {
   private const val TAG = "HcExport"
+  private val routeStats = mutableMapOf<String, Int>()
   private val lock = Mutex() // onResume can fire again while an export is still running
 
   val PERMISSIONS = setOf(
@@ -37,6 +38,7 @@ object HcExport {
     HealthPermission.getReadPermission(PowerRecord::class),
     "android.permission.health.READ_EXERCISE_ROUTES",
     "android.permission.health.READ_HEALTH_DATA_HISTORY",
+    "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND", // other apps' data is foreground-only without it
   )
 
   private class Point {
@@ -65,6 +67,7 @@ object HcExport {
     val ledger = File(context.filesDir, "hc-exported.txt")
     val done = if (ledger.exists()) ledger.readLines().toMutableSet() else mutableSetOf()
     var written = 0
+    routeStats.clear()
     for (session in readAll(client, ExerciseSessionRecord::class, TimeRangeFilter.after(Instant.EPOCH))) {
       val id = session.metadata.id
       if (id in done || session.metadata.dataOrigin.packageName == context.packageName) continue
@@ -80,7 +83,7 @@ object HcExport {
         Log.w(TAG, "failed exporting session ${session.metadata.id}", e)
       }
     }
-    Log.i(TAG, "exported $written new Health Connect sessions")
+    Log.i(TAG, "exported $written new Health Connect sessions, routes: $routeStats")
     return written
   }
 
@@ -110,6 +113,7 @@ object HcExport {
 
     // Route needs a single-record read; with READ_EXERCISE_ROUTES granted it returns Data in the foreground.
     val route = client.readRecord(ExerciseSessionRecord::class, s.metadata.id).record.exerciseRouteResult
+    routeStats.merge(route::class.simpleName ?: "?", 1, Int::plus)
     if (route is ExerciseRouteResult.Data) {
       for (l in route.exerciseRoute.route) at(l.time).apply { lat = l.latitude; lon = l.longitude; alt = l.altitude?.inMeters }
     }
